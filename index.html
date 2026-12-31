@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="application-name" content="阿澈旅行英语">
+<meta name="lesson-revision" content="r10">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#075e57">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="阿澈旅行英语">
+<meta name="description" content="在洛杉矶旅行的第一天，从一句问话开始练口语。">
+<title>阿澈旅行英语 · 洛杉矶</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icon-180.png">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="player">
+ <section class="scene" aria-label="旅行情境">
+  <img class="photo" id="photo" src="./assets/airport.jpg" fetchpriority="high" alt="">
+  <header class="topbar">
+   <button id="route" aria-label="打开旅行路线" title="旅行路线" data-action="route"></button>
+   <button class="place" id="city" data-action="route" title="旅行路线"></button>
+   <button id="menu" aria-label="练习档案和设置" title="练习档案和设置" data-action="menu"></button>
+  </header>
+  <button class="pack" id="pack" data-action="pack" aria-live="polite"><span id="packLabel">检查离线课包</span></button>
+  <div class="caption">
+    <button data-action="task" class="captionbtn" aria-label="查看本幕任务">
+      <span class="loc" id="loc"></span>
+      <span class="scene-name"><span id="title"></span><span id="info"></span></span>
+    </button>
+    <div class="steps" id="steps"></div>
+  </div>
+ </section>
+ <section class="console" aria-label="听与说">
+  <div class="inner">
+   <div class="signature"><img src="./assets/mark.svg" alt="">阿澈旅行英语<button data-action="history" id="archive"></button></div>
+   <button class="playerrow" data-action="play" id="playbar" aria-label="播放英文">
+    <span class="playcircle" id="playicon"></span><span id="wave" aria-hidden="true"></span>
+    <span id="duration">0:00</span>
+   </button>
+   <div class="words" aria-live="polite">
+    <button id="sentence" lang="en-US" data-action="text"></button>
+    <p hidden id="translation"></p>
+   </div>
+   <div class="utilities">
+    <button id="slow" data-action="slow"></button>
+    <button id="translate" data-action="translate"></button>
+    <button id="save" data-action="save"></button>
+   </div>
+   <button class="goal" id="goal" data-action="task"></button>
+   <div class="respond">
+    <button id="mic" class="big primary" aria-label="按住录音，或轻点开始本机录音" title="录音只在本机回听"></button>
+    <button class="keyboard" data-action="keys" id="keyboard" aria-label="用键盘回答" title="用键盘回答"></button>
+   </div>
+   <p class="desktop-note">轻点也能录音和回听。需要在线听写时，点键盘。</p>
+  </div>
+  <div id="ending" class="modalroot" hidden></div>
+ </section>
+</main>
+<dialog id="sheet" aria-labelledby="modalTitle"><div class="modalroot" id="modal"></div></dialog>
+<dialog id="listening" aria-labelledby="miclabel">
+  <div class="listenbox">
+    <div class="soundpulse"></div><strong id="miclabel"></strong>
+    <span id="heard" role="status"></span>
+    <button class="textlink" data-action="cancelMic">取消</button>
+    <button id="stopmic" class="big primary" data-action="stopMic">说完了</button>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<a id="boot" href="./">首次打开需要联网。加载中断时点这里重试</a>
+<noscript>请开启 JavaScript 后再练习。</noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -207,6 +207,11 @@ p.note {margin:10px 0}
 textarea {display:block;width:100%;font-size:1.12rem;line-height:1.45;padding:13px 15px;margin:12px 0 4px;resize:vertical;min-height:78px;max-height:32vh;border-radius:15px;border:1px solid #aaa;color:var(--ink);background:white}
 textarea:focus {outline:2px solid #167367;outline-offset:0}
 textarea::placeholder {color:#69756e}
+#pairCode {display:block;width:100%;min-width:0;border:1px solid #a1b5a9;border-radius:14px;padding:12px;margin:6px 0 10px;font:1.02rem/1.45 ui-monospace,monospace;color:var(--ink);background:#fff}
+#pairCode:focus,.consent input:focus-visible {outline:2px solid var(--green);outline-offset:2px}
+.consent {display:flex;align-items:center;min-height:46px;gap:10px;line-height:1.55;font-size:.94rem}
+.consent input {margin:0;flex:none;width:21px;height:21px;accent-color:var(--green)}
+.hilite[role=status] p {margin:0;font-size:.96rem}
 #reply {white-space:pre-wrap;max-height:115px;overflow:auto;overflow-wrap:anywhere}
 .choices {gap:7px}
 .choices button {flex:1;border-radius:13px;padding:9px 0;font-size:.97rem;border:1px solid #bac8bc;font-weight:550}

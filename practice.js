@@ -79,10 +79,12 @@ export function attempt(state) {
 export function advance(state, rating) {
   const item = attempt(state);
   if (!item || !ratings.includes(rating)) return;
-  state.history.push({ ...item, rating, at: Date.now(), review: !!state.review });
+  const completed = { ...item, rating, at: Date.now(), review: !!state.review };
+  state.history.push(completed);
   delete state.pending[slot(state, item.key)];
   if (state.review) state.review.index++;
   else state.positions[state.scene]++;
+  return completed;
 }
 
 export function weakList(state) {

@@ -23,11 +23,12 @@ function head(title, back = '') {
   </div>`;
 }
 
-function menu(state, local) {
+function menu(state, local, syncLabel) {
   return head('练习与设置') +
     list('route','Map','旅行路线','洛杉矶 · 第 1 天') +
     list('pack','CloudDownload','离线课包','检查与更新') +
     list('history','NotebookText','练习档案',state.history.length + ' 次自评') +
+    list('sync','ChartNoAxesColumn','统计同步',syncLabel) +
     list('saved','Bookmark','我的收藏',state.saved.length + ' 句') +
     list('weak','Repeat2','待加强',weakList(state).length + ' 句') +
     `<button class="listrow" data-action="listenFirst" role="switch" aria-checked="${state.listenFirst}">${icon('Headphones')}先听再看<i></i></button>
@@ -45,7 +46,8 @@ function about() {
   <h3>添加到主屏幕</h3>
   <p>在 iPhone 的 Safari 里点分享，再选「添加到主屏幕」。安卓可从浏览器菜单选择安装或添加到主屏幕。</p>
   <h3>数据和离线使用</h3>
-  <p>录音只在本机临时回听，关闭回听、切句或离开时清除。档案不含录音和回答。键盘里的「在线听写」由浏览器处理，可能联网传送语音。</p>
+  <p>同步默认关闭。配对后，只发送新完成的自评统计。开启跟读录音同步后，从回听进入自评并完成，才会发送本句最后一段录音。断网时待发内容暂存在本机，恢复联网后打开练习即可补传。</p>
+  <p>没有配对、暂停或关闭录音同步时，新录音只供临时回听。手工导出不含录音和回答。「在线听写」由浏览器处理，可能联网传送语音，听写结果不会同步。</p>
   <p class="note">首次联网等到「离线可用」。添加到主屏幕后，请从新图标联网打开一次并核对。系统朗读例句可能需要语音包或网络。清理浏览器数据前请先导出档案。</p>`;
 }
 
@@ -88,12 +90,13 @@ function answer(turn, warning, hasText) {
     button('direct','不用输入，直接自评','textlink full');
 }
 
-function compare(turn, hasText, selected, final) {
+function compare(turn, hasText, selected, final, withClip=false) {
   return head('这句接得怎么样？','keys') +
     (hasText ? '<div class="hilite"><small>你的回答</small><p lang="en-US" id="reply"></p></div>' : prompt(turn)) +
     `<h3>参考说法</h3>${line('example',turn.example)}
     <div class="hilite"><small>跟读 · ${turn.gloss}</small>${line('phrase',turn.phrase)}</div>
     <p class="note">意思说到就好。按自己的感受选一项。</p>
+    ${withClip ? '<p id="clipNotice" class="note">完成自评会同步这段录音。点「再答一次」可放弃。</p>' : ''}
     <div class="choices">${ratings.map((label,i) =>
       `<button data-action="rate" data-value="${i}" aria-pressed="${selected===i}">${label}</button>`).join('')}</div>
     <button class="big primary" id="advance" data-action="advance" ${selected === null ? 'disabled' : ''}>${final ? '完成练习' : '下一句'}</button>` +
@@ -127,15 +130,16 @@ function collection(state, type) {
     }).join('');
 }
 
-function history(state, limit, local) {
+function history(state, limit, local, syncLabel) {
   const s = stats(state);
   return head('练习档案','menu') + `<div class="stats">
     <small><strong>${s.unique} / ${units.size}</strong>练过的句子</small>
     <small><strong>${state.history.length}</strong>自评次数</small>
     <small><strong>${s.replays}</strong>重听次数</small></div>
     <p class="note">${duration(s.ms)} · 慢放 ${s.slow} 次 · 看翻译 ${s.translations} 次</p>
-    <p class="note">${local ? '档案只存在当前浏览器。' : '当前浏览器无法保存档案，请及时导出。'}只统计已自评的练习。可以把摘要或文件发给阿澈分析，不含你的回答或录音。</p>
+    <p class="note">${local ? '完整档案保存在当前浏览器。' : '当前浏览器无法保存档案，请及时导出。'}只统计已自评的练习。手工导出含课程原文和参考说法，不含你的回答或录音。</p>
     <div class="duo">${button('copy',icon('Copy')+'复制摘要','big secondary')}${button('download',icon('Download')+'导出文件')}</div>` +
+    list('sync','ChartNoAxesColumn','统计同步',syncLabel) +
     list('weak','Repeat2','待加强',weakList(state).length + ' 句') +
     (state.history.length ? `<h3>最近练习</h3>` : '<p class="note">完成第一次自评后，这里会显示逐句记录。</p>') +
     state.history.slice(-limit).reverse().map(h => {
@@ -149,6 +153,62 @@ function history(state, limit, local) {
 }
 
 function confirmClear() {
-  return head('清空本机练习数据？','history') + '<p>将删除当前浏览器里的练习档案、故事进度、收藏和设置。清空后无法恢复。</p>' +
+  return head('清空本机练习数据？','history') + '<p>将删除本机档案、进度、收藏和设置，同时解除配对、清除待发统计和录音。清空后无法恢复。已发出的内容无法撤回，彻底吊销请在家中操作。</p>' +
     button('erase','确认清空','big danger') + button('history','取消','textlink full');
+}
+
+const syncModes = {
+  disabled:['未启用','尚未配置家庭接收服务。练习留在本机，仍可手工导出。'],
+  storage:['存储异常','暂时无法确认待发统计，请先导出本机档案，再重新打开检查。'],
+  revoked:['已停止同步','未能保存隐私设置，已撤销本机发送许可。请清除本机配对和待发内容，再重新配对。'],
+  volatile:['本页已停发','未能保存设置。请先断网，恢复存储后再清除配对。清除前不要刷新或重开，旧设置可能仍有效。'],
+  off:['未配对','默认关闭。配对后只同步新完成的自评，不补传已有档案。'],
+  on:['已开启','每次自评完成后自动发送。断网时保留在本机，联网后打开练习即可补传。'],
+  paused:['已暂停','待发统计已保留。暂停期间的新练习只留在本机，恢复后也不会补传。'],
+  waiting:['等待联网','保持配对，联网后打开练习即可补传。'],
+  sending:['发送中','正在发送待同步的统计。'],
+  retry:['等待重试','还没收到确认。打开练习并保持联网，稍后会自动重试。'],
+  limit:['稍后重试','接收次数已达上限。待发统计仍在本机，稍后会自动重试。'],
+  unauthorized:['配对失效','已停止发送。请先导出本机档案，再解除配对并获取新码。'],
+  invalid:['记录异常','已停止发送。请导出本机档案，核对接收服务。'],
+  conflict:['记录冲突','相同编号的记录存在差异，已停止发送。请先导出本机档案。']
+};
+export function syncLabel({mode,count,clips}) {
+  return mode === 'on' && (count || clips) ? '待发 '+(count+clips) : syncModes[mode][0];
+}
+export function syncPanel(status,back) {
+  const {mode,count,latest} = status;
+  const [label,detail] = syncModes[mode];
+  const paired = !['off','disabled','storage','revoked','volatile'].includes(mode);
+  const meta = paired ? '<small>待发统计 '+count+' 条 · '+(latest ? '上次确认 '+new Date(latest).toLocaleString('zh-CN',
+    {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '暂无确认')+'</small>' : '';
+  let html = head('统计同步',back)+'<div class="hilite" role="status"><b>'+label+'</b><p>'+detail+'</p>'+meta+'</div>';
+  if (mode === 'disabled') return html + button('history','查看本机档案','big secondary');
+  if (mode === 'storage' || mode === 'revoked' || mode === 'volatile') return html + button('history','查看本机档案','big secondary')+
+    button('unlink','解除本机配对','textlink danger full');
+  html += '<p class="note">统计含练习和记录编号、本机日期、自评、用时和播放、慢放、提示、翻译次数，供家中分析。不发送文字回答、听写结果或课程原文。</p>';
+  const explanation = '<p class="note">开启后，从回听进入自评并完成，才会发送本句最后一段主动录音（最多 1 MB）。录音经中转供家中分析，收回后从中转删除。请勿说出个人信息。</p>';
+  if (!paired) return html +
+    '<label for="pairCode">一次性配对码</label>'+
+    '<input id="pairCode" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="48" placeholder="输入或粘贴 20 位配对码">'+
+    '<label class="consent"><input type="checkbox" id="pairClips">同步跟读录音（可选）</label>'+explanation+
+    '<label class="consent"><input type="checkbox" id="pairAgree">我同意发送练习统计，以及上方勾选的录音</label>'+
+    '<p id="pairError" role="alert" class="warning" hidden></p>'+
+    '<button class="big primary" id="pairSubmit" data-action="pair">配对并开启</button>';
+  const clipIssue = {unauthorized:'录音授权失效，请检查配对',invalid:'录音未获接收，请检查格式',
+    conflict:'录音编号冲突，已停止发送录音',limit:'录音已达限额，稍后自动重试',retry:'录音等待重试'};
+  const stateText = mode==='paused'?'同步已暂停':mode==='waiting'?'等待联网':clipIssue[status.clipError] ||
+    (status.clipBusy?'正在发送录音':status.recording?'自评完成后发送':'当前只在本机回听');
+  html += '<button class="listrow" role="switch" data-action="toggleClips" aria-checked="'+!!status.enabled+'">'+icon('Mic')+'同步跟读录音<i></i></button>'+
+    '<p class="note">'+(status.enabled ? stateText+' · 待发录音 '+status.clips+' 段。关闭会清除待发录音。':'录音只在本机回听。')+'</p>'+explanation;
+  if (mode==='paused') html += button('resumeSync','恢复同步');
+  else if (!['unauthorized','invalid','conflict'].includes(mode)) {
+    if ((count && mode==='retry') || status.clipError==='retry') html += button('syncNow','现在重试');
+    html += button('pauseSync','暂停同步','big secondary');
+  }
+  return html + button('unlink','解除本机配对','textlink danger full');
+}
+export function unlink() {
+  return head('解除本机配对？','sync')+'<p>本机档案会保留。配对口令、待发统计和录音将删除，重新配对也不会补发。已发出的内容无法撤回。如需彻底吊销口令，请在家中操作。</p>'+
+    button('forgetSync','确认解除','big danger')+button('sync','取消','textlink full');
 }

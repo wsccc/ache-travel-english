@@ -3,6 +3,8 @@ import { connectPack } from './offline.js';
 import { recordLocal } from './recorder.js';
 import { dictate, canDictate } from './speech.js';
 import { createPlayer } from './player.js';
+import { connectSync } from './sync.js';
+import { clipFormat } from './sync-api.js';
 import { storeKey, fresh, restore, units, current, attempt, ratings, advance, leaveReview, startReview, summary, journal } from './practice.js';
 import * as view from './views.js';
 
@@ -10,10 +12,12 @@ const $ = id => document.getElementById(id);
 const { icon } = view;
 const sheet = $('sheet'), modal = $('modal'), listening = $('listening');
 const mic = $('mic'), toast = $('toast');
-let state, storageOK = true, toastTimer;
+let state, storageOK = true, toastTimer, snapshot;
 let unit, page = '', reveal = true, translated = false;
 let draft = '', rating = null, level = 0, historyLimit = 12, taskBack = '';
 let activeSince = null;
+let candidate = null;
+let capture = null, pointer = null, replay = null;
 const practicePages = ['', 'task', 'keys', 'compare', 'replay'];
 
 function notify(message) {
@@ -25,19 +29,40 @@ function notify(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
 }
 try {
-  state = restore(localStorage.getItem(storeKey));
+  snapshot = localStorage.getItem(storeKey);
+  state = restore(snapshot);
 } catch {
   state = fresh();
   storageOK = false;
   notify('无法读取进度，当前练习暂存在本页');
 }
-function save() {
-  if (!storageOK) return;
+function refreshPractice() {
+  if (!storageOK) return false;
   try {
-    localStorage.setItem(storeKey, JSON.stringify(state));
+    const raw = localStorage.getItem(storeKey);
+    if (snapshot === raw) return false;
+    const latest = restore(raw);
+    snapshot = raw;
+    activeSince = null;
+    cancelMic();
+    closeSheet();
+    state = latest;
+    render();
+    notify('已载入另一页面的最新进度');
+    return true;
+  } catch { storageOK = false; return false; }
+}
+function save() {
+  if (!storageOK || refreshPractice()) return false;
+  try {
+    const raw = JSON.stringify(state);
+    localStorage.setItem(storeKey, raw);
+    snapshot = raw;
+    return true;
   } catch {
     storageOK = false;
     notify('本机存储不可用，请在离开前导出档案');
+    return false;
   }
 }
 function pauseClock() {
@@ -148,6 +173,11 @@ function render() {
 }
 
 function closeSheet() {
+  candidate = null;
+  if (page === 'sync') {
+    if ($('pairCode')) $('pairCode').value = '';
+    sync.cancelPair();
+  }
   releaseClip();
   if (sheet.open) sheet.close();
   document.body.append(toast);
@@ -162,9 +192,10 @@ function transition(change) {
   closeSheet();
   pauseClock();
   change();
-  save();
+  const saved = save();
   render();
   window.scrollTo(0,0);
+  return saved;
 }
 function navigate(scene, restart = false) {
   transition(() => {
@@ -179,6 +210,11 @@ function navigate(scene, restart = false) {
 }
 
 function show(name, html) {
+  if (page==='sync' && $('pairCode')) {
+    $('pairCode').value='';
+    sync.cancelPair();
+  }
+  if (name!=='compare' || page!=='replay') candidate=null;
   releaseClip();
   pauseClock();
   player.stop();
@@ -202,11 +238,65 @@ function answer(warning = '', focus = false) {
 function compare() {
   track('examples');
   const end = state.review ? state.review.index + 1 === state.review.list.length : unit.index + 1 === unit.lesson.turns.length;
-  show('compare',view.compare(unit.turn,!!draft.trim(),rating,end));
+  show('compare',view.compare(unit.turn,!!draft.trim(),rating,end,!!candidate && page==='replay'));
   if ($('reply')) $('reply').textContent = draft.trim();
 }
 function history() {
-  show('history',view.history(state,historyLimit,storageOK));
+  show('history',view.history(state,historyLimit,storageOK,view.syncLabel(sync.status())));
+}
+let syncBack = 'menu';
+const sync = connectSync(status => {
+  mic.title = status.recording ? '完成自评后同步最后一段跟读录音' : '录音只在本机回听';
+  mic.setAttribute('aria-label','按住或轻点录音，'+mic.title);
+  if (!status.recording || (candidate && candidate.key!==sync.arm())) {
+    candidate=null;
+    if ($('clipNotice')) $('clipNotice').textContent='这一段只在本机回听，不会上传。';
+  }
+  if (capture?.clipKey && capture.clipKey!==sync.arm()) {
+    capture.clipKey=null;
+    if (!capture.stopping) $('miclabel').textContent='本机录音中 · 最长 25 秒';
+  }
+  if (page === 'sync' && !(status.mode==='off' && $('pairCode'))) {
+    const offset = modal.scrollTop;
+    modal.innerHTML = view.syncPanel(status,syncBack);
+    modal.scrollTop = offset;
+  } else if (page === 'history' || page === 'menu') {
+    const label = modal.querySelector('[data-action="sync"] .sub');
+    if (label) label.textContent = view.syncLabel(status);
+  }
+},notify);
+function syncPanel() {
+  if (page==='history' || page==='menu') syncBack = page;
+  show('sync',view.syncPanel(sync.status(),syncBack));
+  sync.refresh();
+}
+async function pair() {
+  const input = $('pairCode'), submit = $('pairSubmit');
+  if (page!=='sync' || !input || !submit || submit.disabled) return;
+  const warn = message => {
+    $('pairError').textContent = message;
+    $('pairError').hidden = false;
+  };
+  if (!$('pairAgree').checked) return warn('请先确认同意发送上述统计。');
+  if (navigator.onLine === false) return warn('请联网后再配对。');
+  const result = sync.pair(input.value,true,$('pairClips').checked === true);
+  input.value = '';
+  submit.disabled = input.disabled = $('pairAgree').disabled = $('pairClips').disabled = true;
+  submit.textContent = '配对中…';
+  const outcome = await result;
+  if (page !== 'sync') return;
+  if (outcome === 'ok') return notify('已配对，从下次自评开始同步');
+  if (input !== $('pairCode')) return;
+  submit.disabled = input.disabled = $('pairAgree').disabled = $('pairClips').disabled = false;
+  submit.textContent = '配对并开启';
+  const messages = {
+    invalid:'请检查 20 位配对码，只能使用数字和 A 到 F。',
+    unauthorized:'配对码无效或已过期，请在家中获取新码。',
+    conflict:'配对码已使用，请在家中获取新码。',
+    limit:'尝试次数已达上限，请稍后再试。',
+    busy:'另一个页面正在配对，请稍后再看。'
+  };
+  warn(messages[outcome] || '配对未完成，请确认网络后重试。');
 }
 function copySummary() {
   const content = summary(state);
@@ -234,7 +324,40 @@ function download() {
 
 const actions = {
   close: closeSheet,
-  menu: () => show('menu',view.menu(state,storageOK)),
+  menu: () => show('menu',view.menu(state,storageOK,view.syncLabel(sync.status()))),
+  sync: syncPanel, pair,
+  syncNow: () => sync.retry(),
+  toggleClips() {
+    if (page!=='sync') return;
+    if (!sync.status().enabled) {
+      show('enableClips',view.head('同步跟读录音？','sync')+
+        '<p>从下一次主动录音开始，只有从回听进入自评并完成，才会同步本句最后一段录音。录音供家中分析，收回后从中转删除。</p>'+
+        view.button('allowClips','同意并开启')+view.button('sync','取消','textlink full'));
+    } else {
+      show('disableClips',view.head('关闭录音同步？','sync')+
+        '<p>这会清除本机所有待发录音。统计同步保持原来设置，已发出的录音无法撤回。</p>'+
+        view.button('denyClips','关闭并清除待发录音','big danger')+view.button('sync','取消','textlink full'));
+    }
+  },
+  async allowClips() {
+    if (page!=='enableClips') return;
+    await sync.clips(true);
+    if (page==='enableClips') syncPanel();
+  },
+  async denyClips() {
+    if (page!=='disableClips') return;
+    await sync.clips(false);
+    if (page==='disableClips') syncPanel();
+  },
+  pauseSync: () => sync.pause(true),
+  resumeSync: () => sync.pause(false),
+  unlink: () => show('unlink',view.unlink()),
+  async forgetSync() {
+    if (page!=='unlink') return;
+    const removed = await sync.forget();
+    if (page==='unlink') syncPanel();
+    notify(removed ? '已解除本机配对' : '未能确认清除，请检查本机存储');
+  },
   about: () => show('about',view.about()),
   route: () => show('route',view.route(state)),
   select: id => navigate(id),
@@ -303,7 +426,10 @@ const actions = {
   },
   advance() {
     if (page !== 'compare' || rating === null) return;
-    transition(() => advance(state,ratings[rating]));
+    const recording = candidate;
+    let row;
+    const saved = transition(() => { row = advance(state,ratings[rating]); });
+    if (saved && row) sync.completed(row,recording);
   },
   history() { historyLimit = 12; history(); },
   more() {
@@ -316,11 +442,13 @@ const actions = {
   clear: () => show('clear',view.confirmClear()),
   erase() {
     if (page !== 'clear') return;
+    const stopped = sync.forget();
     transition(() => {
-      try { localStorage.removeItem(storeKey); storageOK = true; } catch { storageOK = false; }
+      try { localStorage.removeItem(storeKey); snapshot = null; storageOK = true; } catch { storageOK = false; }
       state = fresh();
     });
-    notify(storageOK ? '本机练习数据已清空' : '已重置本页，浏览器存储不可用');
+    stopped.then(ok => notify(!ok ? '无法确认待发统计已清除，请检查本机存储' :
+      storageOK ? '本机练习数据已清空' : '已重置本页，浏览器存储不可用'));
   },
   pack: showPack,
   checkPack() {
@@ -339,6 +467,7 @@ document.addEventListener('click',event => {
   actions[button.dataset.action]?.(button.dataset.value);
 });
 modal.addEventListener('input',event => {
+  if (event.target.id==='pairClips' || event.target.id==='pairCode') $('pairAgree').checked=false;
   if (event.target.id === 'answer') {
     draft = event.target.value;
     rating = null;
@@ -352,8 +481,7 @@ sheet.addEventListener('click',e => {
 });
 
 
-// The green key records locally. Browser recognition has its own opt-in action.
-let capture = null, pointer = null, replay = null;
+// A recorded take is eligible only while it stays on the replay → rating path.
 function releaseClip() {
   if (!replay) return;
   const {audio,url}=replay;
@@ -365,18 +493,23 @@ function releaseClip() {
   URL.revokeObjectURL(url);
 }
 
-function hearRecording(blob) {
+function hearRecording(blob,key) {
   if (typeof Audio !== 'function' || !URL.createObjectURL) return answer('当前浏览器无法回听，可直接自评。');
+  const allowed = key && key===sync.arm();
+  const eligible = allowed && !!clipFormat(blob);
+  const note = eligible ? '完成自评后同步这段录音。重录、改用键盘或退出会放弃这段。' :
+    allowed ? '超过 1 MB 或格式不支持，本段只在本机回听。' : '只在本机回听。离开这里就会清除录音。';
   show('replay',view.head('听听自己怎么说') +
     `<p class="goaltext">${icon('Lightbulb')}${unit.turn.goal}</p>
      <button id="listenBack" class="big secondary" data-action="listenBack">${icon('Play')}回听录音</button>
-     <p class="note">只在本机回听。离开这里就会清除录音。</p>
+     <p id="clipNotice" class="note">${note}</p>
      <div class="record-actions">${view.button('record',icon('Mic')+'重新录','textlink')}${view.button('keys',icon('Keyboard')+'键盘回答','textlink')}</div>` +
      view.button('compare','对照参考并自评'));
   try {
     const audio=new Audio();
     const url=URL.createObjectURL(blob);
     const session=replay={audio,url};
+    if (eligible) candidate={key,unit:unit.key,blob};
     audio.onended=()=>{
       if (session===replay) $('listenBack').innerHTML=icon('Play')+'再次回听';
     };
@@ -418,7 +551,7 @@ function beginMic(online=false) {
     answer(navigator.onLine===false ? '离线时请用键盘或直接自评。' : '当前浏览器不支持听写，可改用键盘。');
     return;
   }
-  const session=capture={text:'',stopping:false,online};
+  const session=capture={text:'',stopping:false,online,clipKey:online?null:sync.arm()};
   $('heard').textContent=unit.turn.goal;
   $('miclabel').textContent=online ? '请说英文' : '正在打开麦克风…';
   $('stopmic').disabled=false;
@@ -435,7 +568,7 @@ function beginMic(online=false) {
       answer(error+'可以直接开口自评或使用键盘。');
     } else {
       draft='';
-      hearRecording(blob);
+      hearRecording(blob,session.clipKey);
     }
   }
   if (online) {
@@ -450,7 +583,8 @@ function beginMic(online=false) {
   } else {
     session.api=recordLocal({
       onStart() {
-        if (capture===session) $('miclabel').textContent='本机录音中 · 最长 25 秒';
+        if (capture===session) $('miclabel').textContent=session.clipKey ?
+          '录音中 · 自评后同步 · 最长 25 秒' : '本机录音中 · 最长 25 秒';
       },
       onFinish:finish
     });
@@ -493,14 +627,17 @@ mic.addEventListener('click',e => {
 
 function suspend() {
   cancelMic();
-  if (page==='replay') closeSheet();
+  if (page==='replay' || candidate || (page==='sync' && $('pairCode'))) closeSheet();
   player.stop();
   pauseClock();
   save();
 }
 document.addEventListener('visibilitychange',() => document.hidden ? suspend() : resumeClock());
 window.addEventListener('pagehide', suspend);
-window.addEventListener('pageshow', resumeClock);
+window.addEventListener('pageshow', () => { refreshPractice(); resumeClock(); });
+window.addEventListener('storage',e => {
+  if (e.key === storeKey || e.key === null) refreshPractice();
+});
 // iOS can resize only the visual viewport when its keyboard opens.
 function fitSheet() {
   const viewport = window.visualViewport;

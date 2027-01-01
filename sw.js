@@ -1,8 +1,8 @@
 // Rebuild from phone/qa with node make-worker.mjs when static assets change.
-const RELEASE = '5c3b702c16016ed3086cda1c';
+const RELEASE = 'b75113ae0660f45394f08fb3';
 const FILES = {
   "./": [
-    "3e40b7efb3b09917054d0486f38a404bb35ed48c5c25d62a9ab924a58a07a4dc",
+    "831298b1cd7bf4eda9a5d3f0a7671057c95f7f3dd00858fda72622d84a28a618",
     "text/html; charset=utf-8"
   ],
   "manifest.webmanifest": [
@@ -10,15 +10,15 @@ const FILES = {
     "application/manifest+json"
   ],
   "style.css": [
-    "4502291d8dd2ed3af752d66c6288078c2d442687aaf78542eab4aac430e2592a",
+    "2c590f90772316f36849eab5c06be01b2adf3e6ed88dadfd3ef36e19e03ab949",
     "text/css; charset=utf-8"
   ],
   "app.js": [
-    "c456acb3fc7982675377d2e9aa7318f398c99dd7387493214f7ba63d7ab00d76",
+    "e2bdc39c1dea28ec6160841182918f34a5b5f6ecc52cddccdae8dd95086a20c1",
     "text/javascript; charset=utf-8"
   ],
   "player.js": [
-    "732a25b477cde99c426f1ad218cf745fccbf94068c00fa05ef5edea0dc99a188",
+    "030ea28e5b26ccb5d156a11b8e944d2ee93760a59121d0249728e9e963fd8470",
     "text/javascript; charset=utf-8"
   ],
   "clips.js": [
@@ -30,11 +30,11 @@ const FILES = {
     "text/javascript; charset=utf-8"
   ],
   "views.js": [
-    "f69225a1e95afcf17742527d5dceb07ccfa2be8116c4d5fdd32b1880c8357e0a",
+    "342f256ed8b467019dd4f360c5fa07d9db3a43d05ed083c061501f6841b01362",
     "text/javascript; charset=utf-8"
   ],
   "practice.js": [
-    "cedd8c7b2ce59b036b6b69756351ba51afce1e6c3c0425f1c47845f18226ea18",
+    "58f5894b1e9bc8f27a99a93aba41303c67e1aeb231f15dc4118406c03e7effa5",
     "text/javascript; charset=utf-8"
   ],
   "icons.js": [
@@ -63,6 +63,10 @@ const FILES = {
   ],
   "sync.js": [
     "3927a5c4dc5e0b5e6b94d37fb5d6dffee3a380eccd24e3932f8972c122f2f8c1",
+    "text/javascript; charset=utf-8"
+  ],
+  "breaks.js": [
+    "59054c3fac746491e287ed4ce10f92fcb40e5ac9511c4ae4ca77b248c0b366eb",
     "text/javascript; charset=utf-8"
   ],
   "assets/airport.jpg": [
@@ -142,7 +146,7 @@ const FILES = {
     "audio/wav"
   ]
 };
-const ENTRY = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"application-name\" content=\"阿澈旅行英语\">\n<meta name=\"lesson-revision\" content=\"ensync24-rc1\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content\">\n<meta name=\"theme-color\" content=\"#075e57\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"阿澈旅行英语\">\n<meta name=\"description\" content=\"在洛杉矶旅行的第一天，从一句问话开始练口语。\">\n<title>阿澈旅行英语 · 洛杉矶</title>\n<link rel=\"manifest\" href=\"./manifest.webmanifest\">\n<link rel=\"icon\" href=\"./assets/mark.svg\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"./assets/icon-180.png\">\n<link rel=\"stylesheet\" href=\"./style.css\">\n</head>\n<body>\n<main id=\"player\">\n <section class=\"scene\" aria-label=\"旅行情境\">\n  <img class=\"photo\" id=\"photo\" src=\"./assets/airport.jpg\" fetchpriority=\"high\" alt=\"\">\n  <header class=\"topbar\">\n   <button id=\"route\" aria-label=\"打开旅行路线\" title=\"旅行路线\" data-action=\"route\"></button>\n   <button class=\"place\" id=\"city\" data-action=\"route\" title=\"旅行路线\"></button>\n   <button id=\"menu\" aria-label=\"练习档案和设置\" title=\"练习档案和设置\" data-action=\"menu\"></button>\n  </header>\n  <button class=\"pack\" id=\"pack\" data-action=\"pack\" aria-live=\"polite\"><span id=\"packLabel\">检查离线课包</span></button>\n  <div class=\"caption\">\n    <button data-action=\"task\" class=\"captionbtn\" aria-label=\"查看本幕任务\">\n      <span class=\"loc\" id=\"loc\"></span>\n      <span class=\"scene-name\"><span id=\"title\"></span><span id=\"info\"></span></span>\n    </button>\n    <div class=\"steps\" id=\"steps\"></div>\n  </div>\n </section>\n <section class=\"console\" aria-label=\"听与说\">\n  <div class=\"inner\">\n   <div class=\"signature\"><img src=\"./assets/mark.svg\" alt=\"\">阿澈旅行英语<button data-action=\"history\" id=\"archive\"></button></div>\n   <button class=\"playerrow\" data-action=\"play\" id=\"playbar\" aria-label=\"播放英文\">\n    <span class=\"playcircle\" id=\"playicon\"></span><span id=\"wave\" aria-hidden=\"true\"></span>\n    <span id=\"duration\">0:00</span>\n   </button>\n   <div class=\"words\" aria-live=\"polite\">\n    <button id=\"sentence\" lang=\"en-US\" data-action=\"text\"></button>\n    <p hidden id=\"translation\"></p>\n   </div>\n   <div class=\"utilities\">\n    <button id=\"slow\" data-action=\"slow\"></button>\n    <button id=\"translate\" data-action=\"translate\"></button>\n    <button id=\"save\" data-action=\"save\"></button>\n   </div>\n   <button class=\"goal\" id=\"goal\" data-action=\"task\"></button>\n   <div class=\"respond\">\n      <button id=\"mic\" class=\"big primary\" aria-label=\"按住录音，或轻点开始录音\" title=\"录音只在本机回听\"></button>\n    <button class=\"keyboard\" data-action=\"keys\" id=\"keyboard\" aria-label=\"用键盘回答\" title=\"用键盘回答\"></button>\n   </div>\n   <p class=\"desktop-note\">轻点也能录音和回听。需要在线听写时，点键盘。</p>\n  </div>\n  <div id=\"ending\" class=\"modalroot\" hidden></div>\n </section>\n</main>\n<dialog id=\"sheet\" aria-labelledby=\"modalTitle\"><div class=\"modalroot\" id=\"modal\"></div></dialog>\n<dialog id=\"listening\" aria-labelledby=\"miclabel\">\n  <div class=\"listenbox\">\n    <div class=\"soundpulse\"></div><strong id=\"miclabel\"></strong>\n    <span id=\"heard\" role=\"status\"></span>\n    <button class=\"textlink\" data-action=\"cancelMic\">取消</button>\n    <button id=\"stopmic\" class=\"big primary\" data-action=\"stopMic\">说完了</button>\n  </div>\n</dialog>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\" hidden></div>\n<a id=\"boot\" href=\"./\">首次打开需要联网。加载中断时点这里重试</a>\n<noscript>请开启 JavaScript 后再练习。</noscript>\n<script type=\"module\" src=\"./app.js\"></script>\n</body>\n</html>\n";
+const ENTRY = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"application-name\" content=\"阿澈旅行英语\">\n<meta name=\"lesson-revision\" content=\"listen28-rc2\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content\">\n<meta name=\"theme-color\" content=\"#075e57\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"阿澈旅行英语\">\n<meta name=\"description\" content=\"在洛杉矶旅行的第一天，从一句问话开始练口语。\">\n<title>阿澈旅行英语 · 洛杉矶</title>\n<link rel=\"manifest\" href=\"./manifest.webmanifest\">\n<link rel=\"icon\" href=\"./assets/mark.svg\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"./assets/icon-180.png\">\n<link rel=\"stylesheet\" href=\"./style.css\">\n</head>\n<body>\n<main id=\"player\">\n <section class=\"scene\" aria-label=\"旅行情境\">\n  <img class=\"photo\" id=\"photo\" src=\"./assets/airport.jpg\" fetchpriority=\"high\" alt=\"\">\n  <header class=\"topbar\">\n   <button id=\"route\" aria-label=\"打开旅行路线\" title=\"旅行路线\" data-action=\"route\"></button>\n   <button class=\"place\" id=\"city\" data-action=\"route\" title=\"旅行路线\"></button>\n   <button id=\"menu\" aria-label=\"练习档案和设置\" title=\"练习档案和设置\" data-action=\"menu\"></button>\n  </header>\n  <button class=\"pack\" id=\"pack\" data-action=\"pack\" aria-live=\"polite\"><span id=\"packLabel\">检查离线课包</span></button>\n  <div class=\"caption\">\n    <button data-action=\"task\" class=\"captionbtn\" aria-label=\"查看本幕任务\">\n      <span class=\"loc\" id=\"loc\"></span>\n      <span class=\"scene-name\"><span id=\"title\"></span><span id=\"info\"></span></span>\n    </button>\n    <div class=\"steps\" id=\"steps\"></div>\n  </div>\n </section>\n <section class=\"console\" aria-label=\"听与说\">\n  <div class=\"inner\">\n   <div class=\"signature\"><img src=\"./assets/mark.svg\" alt=\"\">阿澈旅行英语<button data-action=\"history\" id=\"archive\"></button></div>\n   <div class=\"soundrow\">\n   <button class=\"playerrow\" data-action=\"play\" id=\"playbar\" aria-label=\"播放英文\">\n    <span class=\"playcircle\" id=\"playicon\"></span><span id=\"wave\" aria-hidden=\"true\"></span>\n    <span id=\"duration\">0:00</span>\n   </button>\n   <button id=\"save\" data-action=\"save\"></button>\n   </div>\n   <div class=\"words\" aria-live=\"polite\">\n    <button id=\"sentence\" lang=\"en-US\" data-action=\"text\"></button>\n    <p hidden id=\"translation\"></p>\n   </div>\n   <div class=\"utilities\">\n    <button id=\"slow\" data-action=\"slow\"></button>\n    <button id=\"original\" data-action=\"original\" aria-controls=\"sentence\"></button>\n    <button id=\"translate\" data-action=\"translate\"></button>\n    <button id=\"split\" data-action=\"split\"></button>\n   </div>\n   <button class=\"goal\" id=\"goal\" data-action=\"task\"></button>\n   <div class=\"respond\">\n      <button id=\"mic\" class=\"big primary\" aria-label=\"按住录音，或轻点开始录音\" title=\"录音只在本机回听\"></button>\n    <button class=\"keyboard\" data-action=\"keys\" id=\"keyboard\" aria-label=\"用键盘回答\" title=\"用键盘回答\"></button>\n   </div>\n   <p class=\"desktop-note\">轻点也能录音和回听。需要在线听写时，点键盘。</p>\n  </div>\n  <div id=\"ending\" class=\"modalroot\" hidden></div>\n </section>\n</main>\n<dialog id=\"sheet\" aria-labelledby=\"modalTitle\"><div class=\"modalroot\" id=\"modal\"></div></dialog>\n<dialog id=\"listening\" aria-labelledby=\"miclabel\">\n  <div class=\"listenbox\">\n    <div class=\"soundpulse\"></div><strong id=\"miclabel\"></strong>\n    <span id=\"heard\" role=\"status\"></span>\n    <button class=\"textlink\" data-action=\"cancelMic\">取消</button>\n    <button id=\"stopmic\" class=\"big primary\" data-action=\"stopMic\">说完了</button>\n  </div>\n</dialog>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\" hidden></div>\n<a id=\"boot\" href=\"./\">首次打开需要联网。加载中断时点这里重试</a>\n<noscript>请开启 JavaScript 后再练习。</noscript>\n<script type=\"module\" src=\"./app.js\"></script>\n</body>\n</html>\n";
 // A worker owns exactly one immutable release at this URL scope.
 const home = self.registration.scope;
 const prefix = 'ache-departure-' + home + '-';

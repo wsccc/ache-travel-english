@@ -1,6 +1,15 @@
 import { lessons } from './lessons.js';
+import { breaks } from './breaks.js';
 
 export const storeKey = 'ache.travel.english.v1';
+// r24 drops unknown fields on pagehide. Keep r28-only data independent.
+export const listeningKey = 'ache.travel.english.listening.v1';
+export function practiceJSON({originals, listening, ...legacy}) {
+  return JSON.stringify(legacy);
+}
+export function listeningJSON({originals, listening}) {
+  return JSON.stringify({version:1, originals, listening});
+}
 export const ratings = ['顺利接上', '没听清', '不会回'];
 export const units = new Map();
 for (const lesson of lessons) {
@@ -19,9 +28,27 @@ export function newAttempt(key) {
 export function fresh() {
   return {
     version: 1, scene: lessons[0].id, listenFirst: false, saved: [], review: null,
+    originals: Object.fromEntries([...units.keys()].map(key => [key, true])),
+    listening: {},
     positions: Object.fromEntries(lessons.map(l => [l.id, 0])),
     pending: {}, history: []
   };
+}
+
+export function restoreListening(state,data) {
+  if (data?.version!==1) throw Error('Invalid listening data');
+  state.listening={};
+  // The old flag is a migration default only. Review and story share the same key.
+  for (const key of units.keys()) {
+    const shown = data.originals?.[key];
+    state.originals[key] = typeof shown === 'boolean' ? shown : !state.listenFirst;
+    const row = data.listening?.[key];
+    const times = count(row?.times);
+    if (times) state.listening[key] = {
+      times, slow: Math.min(times, count(row.slow)),
+      picks: breaks[key].map((_, i) => Math.min(times, count(row.picks?.[i])))
+    };
+  }
 }
 
 // Reconstruct only known fields. Replies and dictation never enter the journal.
@@ -32,6 +59,7 @@ export function restore(raw) {
   if (data?.version !== 1) return state;
   if (lessons.some(l => l.id === data.scene)) state.scene = data.scene;
   state.listenFirst = data.listenFirst === true;
+  restoreListening(state,data);
   const valid = keys => Array.isArray(keys) ? [...new Set(keys.filter(k => units.has(k)))] : [];
   state.saved = valid(data.saved);
   for (const { id, turns } of lessons) {
@@ -40,7 +68,7 @@ export function restore(raw) {
   const list = valid(data.review?.list);
   if (list.length) {
     state.review = { list, index: Math.min(count(data.review.index), list.length),
-      type: data.review.type === 'saved' ? 'saved' : 'weak' };
+      type: ['saved','listening'].includes(data.review.type) ? data.review.type : 'weak' };
   }
   function readCounts(item) {
     const result = newAttempt(item.key);
@@ -93,6 +121,23 @@ export function weakList(state) {
   return [...latest].filter(([, rating]) => rating !== ratings[0]).map(([key]) => key);
 }
 
+// Count a started playback once. Automatic gaps don't imply difficulty with
+// every part. Only individually selected parts contribute to the pick counts.
+export function heardPart(state, key, part, slow) {
+  if (current(state)?.key !== key || (part !== 'all' && !breaks[key]?.[part])) return;
+  const row = state.listening[key] ??= { times:0, slow:0, picks:breaks[key].map(() => 0) };
+  row.times++;
+  if (slow) row.slow++;
+  if (part !== 'all') row.picks[part]++;
+}
+
+export function reviewKeys(state, type) {
+  if (type === 'saved') return [...state.saved];
+  if (type === 'listening') return Object.keys(state.listening)
+    .sort((a,b) => state.listening[b].times - state.listening[a].times);
+  return weakList(state);
+}
+
 export function leaveReview(state) {
   state.review = null;
   for (const key of Object.keys(state.pending)) {
@@ -101,7 +146,7 @@ export function leaveReview(state) {
 }
 
 export function startReview(state, type, onlyKey) {
-  const list = onlyKey ? [onlyKey] : type === 'saved' ? [...state.saved] : weakList(state);
+  const list = onlyKey ? [onlyKey] : reviewKeys(state,type);
   if (!list.length) return false;
   leaveReview(state);
   state.review = { type, list, index: 0 };

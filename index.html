@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="application-name" content="阿澈旅行英语">
-<meta name="lesson-revision" content="ensync24-rc1">
+<meta name="lesson-revision" content="listen28-rc2">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#075e57">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,18 +37,22 @@
  <section class="console" aria-label="听与说">
   <div class="inner">
    <div class="signature"><img src="./assets/mark.svg" alt="">阿澈旅行英语<button data-action="history" id="archive"></button></div>
+   <div class="soundrow">
    <button class="playerrow" data-action="play" id="playbar" aria-label="播放英文">
     <span class="playcircle" id="playicon"></span><span id="wave" aria-hidden="true"></span>
     <span id="duration">0:00</span>
    </button>
+   <button id="save" data-action="save"></button>
+   </div>
    <div class="words" aria-live="polite">
     <button id="sentence" lang="en-US" data-action="text"></button>
     <p hidden id="translation"></p>
    </div>
    <div class="utilities">
     <button id="slow" data-action="slow"></button>
+    <button id="original" data-action="original" aria-controls="sentence"></button>
     <button id="translate" data-action="translate"></button>
-    <button id="save" data-action="save"></button>
+    <button id="split" data-action="split"></button>
    </div>
    <button class="goal" id="goal" data-action="task"></button>
    <div class="respond">

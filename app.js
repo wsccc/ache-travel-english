@@ -5,7 +5,8 @@ import { dictate, canDictate } from './speech.js';
 import { createPlayer } from './player.js';
 import { connectSync } from './sync.js';
 import { clipFormat } from './sync-api.js';
-import { storeKey, fresh, restore, units, current, attempt, ratings, advance, leaveReview, startReview, summary, journal } from './practice.js';
+import { storeKey, fresh, restore, units, current, attempt, ratings, advance, leaveReview, startReview, summary, journal, heardPart } from './practice.js';
+import { listeningKey, practiceJSON, listeningJSON, restoreListening } from './practice.js';
 import * as view from './views.js';
 
 const $ = id => document.getElementById(id);
@@ -13,12 +14,14 @@ const { icon } = view;
 const sheet = $('sheet'), modal = $('modal'), listening = $('listening');
 const mic = $('mic'), toast = $('toast');
 let state, storageOK = true, toastTimer, snapshot;
-let unit, page = '', reveal = true, translated = false;
+let listeningSnapshot=null, listeningOK=true;
+let unit, page = '', translated = false;
+let partSlow = false, partReady, splitSession;
 let draft = '', rating = null, level = 0, historyLimit = 12, taskBack = '';
 let activeSince = null;
 let candidate = null;
 let capture = null, pointer = null, replay = null;
-const practicePages = ['', 'task', 'keys', 'compare', 'replay'];
+const practicePages = ['', 'task', 'keys', 'compare', 'replay', 'split'];
 
 function notify(message) {
   const parent = sheet.open ? sheet : document.body;
@@ -28,11 +31,43 @@ function notify(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
 }
+function listeningProblem() {
+  listeningOK=false;
+  notify('原文开关和分段记录暂时只能留在本页');
+}
+function readListening() {
+  if (listeningOK) {
+    try { return localStorage.getItem(listeningKey); }
+    catch { listeningProblem(); }
+  }
+  return listeningSnapshot;
+}
+function mergeListening(next,raw) {
+  if (listeningOK) {
+    try {
+      if (raw!==null) restoreListening(next,JSON.parse(raw));
+      listeningSnapshot=raw;
+      return;
+    } catch { listeningProblem(); }
+  }
+  if (state) {
+    next.originals=state.originals;
+    next.listening=state.listening;
+  } else {
+    // If the separate preference cannot be read, avoid revealing a blind card.
+    for (const key of units.keys()) next.originals[key]=false;
+  }
+}
 try {
   snapshot = localStorage.getItem(storeKey);
-  state = restore(snapshot);
+  const initial=restore(snapshot);
+  mergeListening(initial,readListening());
+  state=initial;
 } catch {
   state = fresh();
+  // A missing primary store must not silently reveal previously hidden text.
+  for (const key of units.keys()) state.originals[key]=false;
+  mergeListening(state,readListening());
   storageOK = false;
   notify('无法读取进度，当前练习暂存在本页');
 }
@@ -40,8 +75,10 @@ function refreshPractice() {
   if (!storageOK) return false;
   try {
     const raw = localStorage.getItem(storeKey);
-    if (snapshot === raw) return false;
+    const detail=readListening();
+    if (snapshot === raw && detail===listeningSnapshot) return false;
     const latest = restore(raw);
+    mergeListening(latest,detail);
     snapshot = raw;
     activeSince = null;
     cancelMic();
@@ -50,12 +87,16 @@ function refreshPractice() {
     render();
     notify('已载入另一页面的最新进度');
     return true;
-  } catch { storageOK = false; return false; }
+  } catch {
+    storageOK=false;
+    notify('无法核对进度，当前练习暂存在本页');
+    return false;
+  }
 }
 function save() {
-  if (!storageOK || refreshPractice()) return false;
+  if (refreshPractice() || !storageOK) return false;
   try {
-    const raw = JSON.stringify(state);
+    const raw = practiceJSON(state);
     localStorage.setItem(storeKey, raw);
     snapshot = raw;
     return true;
@@ -64,6 +105,14 @@ function save() {
     notify('本机存储不可用，请在离开前导出档案');
     return false;
   }
+}
+function saveListening() {
+  if (refreshPractice() || !storageOK || !listeningOK) return;
+  try {
+    const raw=listeningJSON(state);
+    localStorage.setItem(listeningKey,raw);
+    listeningSnapshot=raw;
+  } catch { listeningProblem(); }
 }
 function pauseClock() {
   if (activeSince === null) return;
@@ -90,6 +139,7 @@ $('menu').innerHTML = icon('Ellipsis');
 $('info').innerHTML = icon('Info');
 $('archive').innerHTML = icon('NotebookText') + '练习档案';
 $('slow').innerHTML = icon('Turtle') + '慢速';
+$('split').innerHTML = icon('Headphones') + '这句没听清';
 $('keyboard').innerHTML = icon('Keyboard');
 mic.innerHTML = icon('Mic') + '按住录音';
 document.querySelector('.soundpulse').innerHTML = icon('Mic');
@@ -98,8 +148,9 @@ $('wave').innerHTML = bars.map(h => `<i style="height:${h}%"></i>`).join('');
 let lastKind, lastBar = -1;
 const player = createPlayer({
   report: notify,
-  update(kind, fraction, seconds) {
+  update(kind, fraction, seconds, part, index) {
     const playing = kind === 'normal' || kind === 'slow';
+    if (page==='split' && (kind==='part' || kind!==lastKind)) markPart(kind,part,index);
     if (lastKind !== kind || !$('playicon').children.length) {
       $('playicon').innerHTML = icon(playing ? 'Square' : 'Play');
       $('playbar').setAttribute('aria-label', playing ? '停止播放' : '播放英文');
@@ -125,21 +176,68 @@ const player = createPlayer({
 
 function showWords() {
   if (!unit) return;
+  const reveal = state.originals[unit.key];
   const line = $('sentence');
-  line.lang = reveal ? 'en-US' : 'zh-CN';
-  line.classList.toggle('concealed', !reveal);
-  line.classList.toggle('long', unit.turn.en.length > 40);
-  if (reveal) line.textContent = unit.turn.en;
-  else line.innerHTML = icon('Eye') + '点此看英文';
-  line.title = reveal ? '点按播放英文' : '显示英文原句';
+  line.hidden = !reveal;
+  line.classList.toggle('long', reveal && unit.turn.en.length > 40);
+  line.textContent = reveal ? unit.turn.en : '';
+  line.title = reveal ? '点按播放英文' : '';
+  $('original').textContent = view.originalLabel(reveal);
+  $('original').setAttribute('aria-expanded',String(reveal));
   $('translation').textContent = translated ? unit.turn.zh : '';
   $('translation').hidden = !translated;
-  $('translate').innerHTML = icon('Languages') + (translated ? '收起翻译' : '看翻译');
+  $('translate').textContent = translated ? '收起翻译' : '看翻译';
   $('translate').setAttribute('aria-pressed', String(translated));
   const saved = state.saved.includes(unit.key);
-  $('save').innerHTML = icon(saved ? 'BookmarkCheck' : 'Bookmark') + (saved ? '已收藏' : '收藏');
+  $('save').innerHTML = icon(saved ? 'BookmarkCheck' : 'Bookmark');
   $('save').setAttribute('aria-pressed', String(saved));
   $('save').setAttribute('aria-label', saved ? '取消收藏' : '收藏本句');
+  $('save').title = saved ? '取消收藏' : '收藏本句';
+}
+
+function markPart(kind,part,index) {
+  const all = kind==='part' && part==='all';
+  const whole = kind==='normal';
+  if (!$('sequence') || !$('whole')) return;
+  modal.querySelectorAll('.part').forEach((btn,i)=>{
+    const active=kind==='part' && index===i;
+    const single=active && !all;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',String(single));
+    btn.querySelector('svg').outerHTML=icon(single?'CircleStop':'CirclePlay');
+  });
+  $('sequence').innerHTML=all ? icon('Square')+'停止逐段听' : icon('ListMusic')+'逐段听';
+  $('whole').innerHTML=whole ? icon('Square')+'停止播放' : icon('Play')+'整句原速';
+}
+
+function drawParts(focus) {
+  const top=modal.scrollTop;
+  modal.innerHTML=view.split(unit,state,partSlow,partReady);
+  modal.scrollTop=top;
+  if (focus) $(focus)?.focus({preventScroll:true});
+}
+
+async function split() {
+  if (!unit) return;
+  const active=splitSession={};
+  partReady=player.partsReady() || null;
+  partSlow=false;
+  show('split',view.split(unit,state,partSlow,partReady));
+  if (partReady) return;
+  const ready=await player.loadLocal();
+  if (page!=='split' || active!==splitSession) return;
+  partReady=ready;
+  drawParts();
+}
+
+function playPart(value) {
+  if (page!=='split' || !partReady) return;
+  const key=unit.key, part=value==='all' ? 'all' : Number(value), slow=partSlow;
+  player.playPart(part,slow,()=>{
+    heardPart(state,key,part,slow);
+    if (part!=='all') $('picks'+part).textContent='听过 '+state.listening[key].picks[part]+' 次';
+    saveListening();
+  });
 }
 
 function render() {
@@ -163,7 +261,6 @@ function render() {
   draft = '';
   rating = null;
   translated = false;
-  reveal = !state.listenFirst;
   player.prepare(unit);
   if (unit) {
     $('goal').innerHTML = `${icon('Lightbulb')}<span>${unit.turn.goal}</span><b>提示</b>`;
@@ -246,7 +343,7 @@ function history() {
 }
 let syncBack = 'menu';
 const sync = connectSync(status => {
-  mic.title = status.recording ? '完成自评后同步最后一段跟读录音' : '录音只在本机回听';
+  mic.title = status.recording ? '完成自评后同步最后一段回答录音' : '录音只在本机回听';
   mic.setAttribute('aria-label','按住或轻点录音，'+mic.title);
   if (!status.recording || (candidate && candidate.key!==sync.arm())) {
     candidate=null;
@@ -330,8 +427,8 @@ const actions = {
   toggleClips() {
     if (page!=='sync') return;
     if (!sync.status().enabled) {
-      show('enableClips',view.head('同步跟读录音？','sync')+
-        '<p>从下一次主动录音开始，只有从回听进入自评并完成，才会同步本句最后一段录音。录音供家中分析，收回后从中转删除。</p>'+
+      show('enableClips',view.head('同步回答录音？','sync')+
+        '<p>'+view.voicePrivacy+'</p>'+
         view.button('allowClips','同意并开启')+view.button('sync','取消','textlink full'));
     } else {
       show('disableClips',view.head('关闭录音同步？','sync')+
@@ -365,26 +462,31 @@ const actions = {
   leaveReview: () => transition(() => leaveReview(state)),
   saved: () => show('saved',view.collection(state,'saved')),
   weak: () => show('weak',view.collection(state,'weak')),
+  listening: () => show('listening',view.collection(state,'listening')),
   single(key) {
     const type = page;
     transition(() => startReview(state,type,key));
   },
   review: type => transition(() => startReview(state,type)),
-  listenFirst() {
-    state.listenFirst = !state.listenFirst;
-    reveal = !state.listenFirst;
-    translated = false;
-    modal.querySelector('[role=switch]').setAttribute('aria-checked',String(state.listenFirst));
-    save();
+  original() {
+    if (!unit) return;
+    if (page==='split') player.stop();
+    state.originals[unit.key] = !state.originals[unit.key];
+    saveListening();
     showWords();
+    if (page==='split') drawParts('partWords');
+  },
+  split, part:playPart,
+  partSpeed() {
+    if (page!=='split') return;
+    player.stop();
+    partSlow=!partSlow;
+    $('partSpeed').setAttribute('aria-pressed',String(partSlow));
   },
   play: () => player.toggle('normal',() => track('plays')),
   slow: () => player.toggle('slow',() => track('plays','slow')),
   sample: kind => player.toggle(kind,() => track('shadow')),
-  text() {
-    if (reveal) actions.play();
-    else { reveal = true; showWords(); }
-  },
+  text: () => actions.play(),
   translate() {
     translated = !translated;
     if (translated) track('translations');
@@ -444,11 +546,16 @@ const actions = {
     if (page !== 'clear') return;
     const stopped = sync.forget();
     transition(() => {
+      try {
+        localStorage.removeItem(listeningKey);
+        listeningSnapshot=null;
+        listeningOK=true;
+      } catch { listeningOK=false; }
       try { localStorage.removeItem(storeKey); snapshot = null; storageOK = true; } catch { storageOK = false; }
       state = fresh();
     });
     stopped.then(ok => notify(!ok ? '无法确认待发统计已清除，请检查本机存储' :
-      storageOK ? '本机练习数据已清空' : '已重置本页，浏览器存储不可用'));
+      storageOK && listeningOK ? '本机练习数据已清空' : '已重置本页，未能确认本机数据已清空'));
   },
   pack: showPack,
   checkPack() {
@@ -504,7 +611,7 @@ function hearRecording(blob,key) {
      <button id="listenBack" class="big secondary" data-action="listenBack">${icon('Play')}回听录音</button>
      <p id="clipNotice" class="note">${note}</p>
      <div class="record-actions">${view.button('record',icon('Mic')+'重新录','textlink')}${view.button('keys',icon('Keyboard')+'键盘回答','textlink')}</div>` +
-     view.button('compare','对照参考并自评'));
+     view.button('compare','看参考并自评'));
   try {
     const audio=new Audio();
     const url=URL.createObjectURL(blob);
@@ -636,7 +743,13 @@ document.addEventListener('visibilitychange',() => document.hidden ? suspend() :
 window.addEventListener('pagehide', suspend);
 window.addEventListener('pageshow', () => { refreshPractice(); resumeClock(); });
 window.addEventListener('storage',e => {
-  if (e.key === storeKey || e.key === null) refreshPractice();
+  // Legacy Clear removes the primary key, then immediately writes fresh data.
+  if (e.key===storeKey && e.newValue===null && listeningSnapshot!==null) {
+    try {
+      if (localStorage.getItem(listeningKey)===listeningSnapshot) localStorage.removeItem(listeningKey);
+    } catch { notify('未能清除本机分段记录'); }
+  }
+  if (e.key===storeKey || e.key===listeningKey || e.key===null) refreshPractice();
 });
 // iOS can resize only the visual viewport when its keyboard opens.
 function fitSheet() {

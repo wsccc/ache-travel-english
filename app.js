@@ -2,7 +2,7 @@ import { lessons } from './lessons.js';
 import { connectPack } from './offline.js';
 import { recordLocal } from './recorder.js';
 import { dictate, canDictate } from './speech.js';
-import { createPlayer } from './player.js';
+import { createPlayer, mediaMode } from './player.js';
 import { connectSync } from './sync.js';
 import { clipFormat } from './sync-api.js';
 import { storeKey, fresh, restore, units, current, attempt, ratings, advance, leaveReview, startReview, summary, journal, heardPart } from './practice.js';
@@ -21,6 +21,8 @@ let draft = '', rating = null, level = 0, historyLimit = 12, taskBack = '';
 let activeSince = null;
 let candidate = null;
 let capture = null, pointer = null, replay = null;
+let releaseGuard=0;
+const discard=$('cancelmic');
 const practicePages = ['', 'task', 'keys', 'compare', 'replay', 'split'];
 
 function notify(message) {
@@ -146,8 +148,19 @@ document.querySelector('.soundpulse').innerHTML = icon('Mic');
 const bars = [13,20,29,46,34,25,56,44,74,100,76,52,39,27,25,13,12,12,23,37,28,14,21,31,15,13,24,36,45,32,28,25,21,13,11,10,17,25,34,39,36,17,24,32,25,20,13];
 $('wave').innerHTML = bars.map(h => `<i style="height:${h}%"></i>`).join('');
 let lastKind, lastBar = -1;
+function lineStatus(status) {
+  const message=$('lineStatus');
+  if (!message) return;
+  const ready=status==='ready';
+  message.hidden=ready;
+  message.textContent=status==='failed' ? '跟读音频未备好，可重试或在离线课包中补齐。仍可继续自评。' :
+    ready ? '' : '正在准备跟读音频，仍可继续练习…';
+  $('lineRetry').hidden=status!=='failed';
+  modal.querySelectorAll('.listenline').forEach(btn=>{ btn.disabled=!ready; });
+}
 const player = createPlayer({
   report: notify,
+  lineStatus,
   update(kind, fraction, seconds, part, index) {
     const playing = kind === 'normal' || kind === 'slow';
     if (page==='split' && (kind==='part' || kind!==lastKind)) markPart(kind,part,index);
@@ -159,6 +172,7 @@ const player = createPlayer({
       modal.querySelectorAll('.listenline').forEach(btn => {
         const on = kind === btn.dataset.value;
         btn.classList.toggle('playing', on);
+        btn.setAttribute('aria-pressed',String(on));
         btn.querySelector('svg').outerHTML = icon(on ? 'CircleStop' : 'Volume2');
       });
       lastKind = kind;
@@ -318,6 +332,10 @@ function show(name, html) {
   toast.hidden = true;
   page = name;
   modal.innerHTML = html;
+  if ($('lineStatus')) {
+    if (player.lineState()==='idle') player.loadLines();
+    lineStatus(player.lineState());
+  }
   modal.scrollTop = 0;
   if (!sheet.open) sheet.showModal();
   modal.querySelector('.close')?.focus({ preventScroll:true });
@@ -486,6 +504,7 @@ const actions = {
   play: () => player.toggle('normal',() => track('plays')),
   slow: () => player.toggle('slow',() => track('plays','slow')),
   sample: kind => player.toggle(kind,() => track('shadow')),
+  retryLines: () => player.loadLines(),
   text: () => actions.play(),
   translate() {
     translated = !translated;
@@ -569,6 +588,7 @@ const actions = {
 
 document.addEventListener('click',event => {
   const button = event.target.closest('button[data-action]');
+  if (performance.now()<releaseGuard && (event.detail>0 || event.pointerType) && event.isTrusted!==false) return;
   if (!button || button.disabled || (sheet.open && !sheet.contains(button)) ||
       (listening.open && !listening.contains(button))) return;
   actions[button.dataset.action]?.(button.dataset.value);
@@ -639,6 +659,7 @@ function listenBack() {
   }
   $('listenBack').innerHTML=icon('Square')+'停止回听';
   try {
+    mediaMode();
     audio.currentTime=0;
     audio.play()?.catch(()=>{
       if (session===replay) {
@@ -659,12 +680,22 @@ function beginMic(online=false) {
     return;
   }
   const session=capture={text:'',stopping:false,online,clipKey:online?null:sync.arm()};
+  mediaMode('auto');
   $('heard').textContent=unit.turn.goal;
   $('miclabel').textContent=online ? '请说英文' : '正在打开麦克风…';
   $('stopmic').disabled=false;
+  markDiscard(false);
   listening.showModal();
   function finish(error,blob) {
     if (capture!==session) return;
+    mediaMode();
+    // At the time limit the recorder has already released the microphone.
+    // Keep the take provisional until this finger actually lifts.
+    if (pointer && !online) {
+      session.complete=()=>finish(error,blob);
+      $('miclabel').textContent=error?error+'松手继续或滑到取消':'录音已停止，松手回听或滑到取消';
+      return;
+    }
     capture=pointer=null;
     listening.close();
     $('heard').textContent='';
@@ -699,6 +730,10 @@ function beginMic(online=false) {
 }
 function stopMic() {
   if (!capture || capture.stopping) return;
+  if (capture.complete) {
+    pointer=null;
+    return capture.complete();
+  }
   capture.stopping=true;
   $('miclabel').textContent=capture.online ? '正在整理听写…' : '准备回听…';
   $('stopmic').disabled=true;
@@ -706,29 +741,71 @@ function stopMic() {
 }
 function cancelMic() {
   const session = capture;
+  if (pointer) releaseGuard=performance.now()+550;
   capture = pointer = null;
   session?.api.cancel();
+  if (session) session.complete=null;
+  markDiscard(false);
+  if (session) mediaMode();
   if (listening.open) listening.close();
   $('heard').textContent = '';
 }
 listening.addEventListener('cancel',e => { e.preventDefault(); cancelMic(); });
+function markDiscard(on) {
+  discard.classList.toggle('discard',on);
+  discard.textContent=on?'松开取消':'取消';
+}
+function overDiscard(event) {
+  const x=event.clientX, y=event.clientY;
+  if(!Number.isFinite(x) || !Number.isFinite(y)) return !!pointer.over;
+  const rect=discard.getBoundingClientRect(), stop=$('stopmic').getBoundingClientRect();
+  // On short screens the new sheet can appear right under the original
+  // touch. An unmoved finger (including natural jitter) is a normal release.
+  const inside=(a,b)=>a>=rect.left-22 && a<=rect.right+22 &&
+    b>=rect.top-16 && b<=Math.min(rect.bottom+12,stop.top-2);
+  const visible=(a,b)=>a>=rect.left && a<=rect.right && b>=rect.top && b<=rect.bottom;
+  if(Math.hypot(x-pointer.x,y-pointer.y)>=13) pointer.moved=true;
+  // Small motion only counts on an actual crossing into the visible button.
+  // Entering the invisible margin alone must never discard a stationary take.
+  if(!pointer.moved) return !visible(pointer.x,pointer.y) && visible(x,y);
+  return inside(x,y);
+}
+document.addEventListener('pointerdown',()=>{releaseGuard=0;},true);
+document.addEventListener('keydown',()=>{releaseGuard=0;},true);
 mic.addEventListener('contextmenu',e => e.preventDefault());
 mic.addEventListener('pointerdown',e => {
   if (e.button !== 0 || !e.isPrimary || pointer || sheet.open || listening.open) return;
-  pointer = { id:e.pointerId, start:performance.now() };
+  pointer = { id:e.pointerId, start:performance.now(), x:e.clientX, y:e.clientY };
   try { mic.setPointerCapture(e.pointerId); } catch { /* document also handles release */ }
   beginMic();
 });
+document.addEventListener('pointermove',e => {
+  if (pointer?.id!==e.pointerId) return;
+  const over=overDiscard(e);
+  if (over!==!!pointer.over) {
+    pointer.over=over;
+    markDiscard(over);
+  }
+},true);
 document.addEventListener('pointerup',e => {
   if (pointer?.id !== e.pointerId) return;
+  releaseGuard=performance.now()+550;
+  if (overDiscard(e)) return cancelMic();
   const held = performance.now() - pointer.start >= 310;
   pointer = null;
-  if (held) stopMic();
+  markDiscard(false);
+  if (capture?.complete) capture.complete();
+  else if (held) stopMic();
 },true);
 document.addEventListener('pointercancel',e => {
   if (pointer?.id === e.pointerId) cancelMic();
 },true);
+mic.addEventListener('lostpointercapture',e=>{
+  if(pointer?.id===e.pointerId) cancelMic();
+});
+window.addEventListener('blur',()=>{ if (capture) cancelMic(); });
 mic.addEventListener('click',e => {
+  if (performance.now()<releaseGuard) return;
   if (e.detail === 0 || !window.PointerEvent) beginMic();
 });
 
@@ -780,8 +857,14 @@ function showPack() {
     <button class="big primary" data-action="checkPack" id="packCheck"></button>
     <h3>从主屏幕继续练</h3>
     <p>在 Safari 中点分享，选择「添加到主屏幕」。先联网从图标打开一次，看到「离线可用」后就可以关掉网页，断网再开。</p>
-    <p class="note">主屏幕和浏览器可能分开存储。请在常用入口检查课包，清理数据前先导出档案。原声和录音回听可离线使用，在线听写及部分系统朗读需要网络。</p>`);
+    <p class="note">主屏幕和浏览器可能分开存储。请在常用入口检查课包，清理数据前先导出档案。主句、跟读、参考说法和录音回听可离线使用。在线听写可能需要网络。</p>`);
   updatePack(packState);
 }
-const checkPack=connectPack(updatePack,()=>player.loadLocal());
+// Already installed: prepare the first tap from cache. On a new install the
+// worker downloads the pack once, then we read the verified local copy.
+if (navigator.serviceWorker?.controller || !navigator.serviceWorker) player.loadLines();
+const checkPack=connectPack(updatePack,()=>{
+  player.loadLocal();
+  player.loadLines();
+});
 $('boot').hidden=true;

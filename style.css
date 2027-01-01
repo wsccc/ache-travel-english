@@ -275,6 +275,9 @@ textarea::placeholder {color:#69756e}
 #packInfo {line-height:1.6}
 .online-speech {font-size:.88rem}
 .listenbox .textlink {min-width:88px}
+#listening[open] {animation:none}
+#cancelmic {width:min(180px,100%);min-height:48px;border-radius:14px;touch-action:manipulation}
+#cancelmic.discard {background:#a43822;color:white;box-shadow:0 0 0 6px #a438221c}
 #listenBack {font-size:1.05rem}
 .record-actions {display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:center}
 @media (prefers-reduced-motion:reduce) {* {animation:none!important;transition:none!important}}

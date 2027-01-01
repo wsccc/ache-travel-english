@@ -6,10 +6,19 @@ export function connectPack(show, onReady) {
   const worker = new URL('sw.js',scope).href;
   const ours = item => item?.scriptURL === worker;
 
+  function transfer(stats,done=false) {
+    if(!stats || !['install','repair'].includes(stats.phase)) return '';
+    const size=stats.bytes>=1000000?(stats.bytes/1000000).toFixed(2)+' MB':
+      stats.bytes>=1000?(stats.bytes/1000).toFixed(1)+' kB':stats.bytes+' B';
+    const label=done?(stats.phase==='install'?'上次准备课包':'上次补齐'):'本次';
+    return label+'复用 '+stats.reused+' 项，下载 '+stats.downloaded+' 项（文件内容 '+size+'）'+
+      (stats.built?'，本地生成首页':'')+'。';
+  }
+
   function paint(label,detail,busy=false,ready=false,action='重新检查') {
     clearTimeout(timer);
     checking=busy;
-    if (busy) timer=setTimeout(failed,45000);
+    if (busy) timer=setTimeout(failed,180000);
     show({label,detail,busy,ready,action});
   }
   function failed() {
@@ -31,7 +40,7 @@ export function connectPack(show, onReady) {
   function observe(candidate) {
     if (!candidate || !ours(candidate)) return;
     installing=candidate;
-    paint(verified?'正在更新':'准备离线课包','约 3 MB，下载时可以继续练习。',true);
+    paint(verified?'正在更新':'准备离线课包','完整课包约 7.1 MB，先核对本机文件，只下载缺少或有变化的内容。',true);
     candidate.addEventListener('statechange',()=>{
       if (candidate.state==='redundant' && installing===candidate) failed();
     });
@@ -39,7 +48,7 @@ export function connectPack(show, onReady) {
   function check() {
     try {
       if (request('check')) {
-        paint('检查离线课包','正在逐项核对课程、图片和 12 段原声。',true);
+        paint('检查离线课包','正在核对课程、图片、12 段原声和 36 段跟读音频。',true);
       } else failed();
     } catch { failed(); }
   }
@@ -49,13 +58,13 @@ export function connectPack(show, onReady) {
     const {phase,done,total,release}=data;
     if (phase==='install') {
       installing=event.source;
-      paint(`${verified?'更新':'离线准备'} ${done}/${total}`,'正在保存课程和原声。请保持此页打开。',true);
+      paint(`核对 ${done}/${total}`,transfer(data.stats)+'请保持此页打开，可以继续练习。',true);
       return;
     }
     if (phase==='failed') return failed();
     if (event.source!==api.controller || (installing && installing!==event.source)) return;
     if (phase==='repair') {
-      paint(`补齐课包 ${done}/${total}`,'只会补齐缺失或损坏的资源。',true);
+      paint(`核对 ${done}/${total}`,transfer(data.stats)+'只补齐缺失或损坏的资源。',true);
     } else if (phase==='incomplete') {
       verified=false;
       if (started && !problem && navigator.onLine!==false) {
@@ -65,14 +74,17 @@ export function connectPack(show, onReady) {
       } else failed();
     } else if (phase==='ready' && total>0 && done===total) {
       installing=null;
-      const changed=currentVersion && currentVersion!==release;
+      const changed=!!currentVersion && currentVersion!==release;
       const first=!verified;
       currentVersion=release;
       verified=true;
       retryOnReturn=false;
       problem=false;
       const standalone=window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
-      paint('离线可用',`${standalone?'主屏幕应用':'当前浏览器'}已核对 ${total} 项资源，3 幕和 12 段原声均已保存。${changed?'重新打开即可使用新版。':''}`,false,true,'检查课包与更新');
+      const revision=document.querySelector?.('meta[name="lesson-revision"]')?.content;
+      const reopen=!!(revision && data.revision && data.revision!==revision) || changed;
+      const recordings=data.hasLines?'12 段原声和 36 段跟读音频':'12 段原声';
+      paint('离线可用',`${standalone?'主屏幕应用':'当前浏览器'}已核对 ${total} 项资源，3 幕、${recordings}均已保存。${transfer(data.stats,true)}${reopen?'重新打开即可使用新版。':''}`,false,true,reopen?'重新打开':'检查课包与更新');
       if (first||changed) onReady();
     }
   }
@@ -84,7 +96,7 @@ export function connectPack(show, onReady) {
     if (checking) return;
     problem=false;
     started=true;
-    paint('检查离线课包','首次准备约 3 MB，联网时请保持页面打开。',true);
+    paint('检查离线课包','首次准备约 7.1 MB，联网时请保持页面打开。',true);
     try {
       const existing = await api.getRegistration(scope);
       if (existing?.scope===scope && ours(existing.active) && ours(api.controller)) {

@@ -50,7 +50,7 @@ function about() {
   <h3>回答录音同步（可选）</h3>
   <p>${voicePrivacy}</p>
   <p>没有配对、暂停或关闭录音同步时，新录音只供临时回听。手工导出不含录音和回答。「在线听写」由浏览器处理，可能联网传送语音，听写结果不会同步。</p>
-  <p class="note">首次联网等到「离线可用」。添加到主屏幕后，请从新图标联网打开一次并核对。系统朗读例句可能需要语音包或网络。清理浏览器数据前请先导出档案。</p>`;
+  <p class="note">首次联网等到「离线可用」。添加到主屏幕后，请从新图标联网打开一次并核对。点小喇叭可离线听关键表达和参考说法。若仍听不到，请检查媒体音量和蓝牙输出。清理浏览器数据前请先导出档案。</p>`;
 }
 
 function route(state) {
@@ -67,6 +67,8 @@ function route(state) {
 }
 
 const line = (kind, text) => button('sample',`<span lang="en-US">${text}</span>${icon('Volume2')}`,'listenline',kind);
+const lineInfo = '<p id="lineStatus" class="note" role="status" hidden></p>'+
+  '<button id="lineRetry" data-action="retryLines" class="textlink full" hidden>重试加载跟读音频</button>';
 const prompt = turn => `<p class="goaltext">${icon('Lightbulb')}${turn.goal}</p>`;
 
 // Blind hints are independent of the transcript, including accessible names.
@@ -120,7 +122,7 @@ function task({lesson, turn}, level, back) {
     (level < 1 ? button('hint','给我一点提示','big secondary') :
       `<div class="hilite"><small>关键表达 · 听一遍，跟着说</small>
       ${line('phrase',turn.phrase)}<span>${turn.gloss}</span></div>
-      <p class="note">${turn.tip}</p>` +
+      <p class="note">${turn.tip}</p>` + lineInfo +
       (level < 2 ? button('examples','看参考说法','big secondary') :
         `<h3>可以这样说</h3>${line('example',turn.example)}${line('alt',turn.alt)}`)) +
     button('backToAnswer',back ? '继续回答' : '我来试试') +
@@ -143,7 +145,7 @@ function compare(turn, hasText, selected, final, withClip=false) {
     (hasText ? '<div class="hilite"><small>你的回答</small><p lang="en-US" id="reply"></p></div>' : prompt(turn)) +
     `<p class="note">听懂对方了吗？回应清楚、得体就好。用自己的话说，例句只供参考。</p>
     <h3>一种说法</h3>${line('example',turn.example)}
-    <div class="hilite"><small>可跟读的表达 · ${turn.gloss}</small>${line('phrase',turn.phrase)}</div>
+    <div class="hilite"><small>可跟读的表达 · ${turn.gloss}</small>${line('phrase',turn.phrase)}</div>${lineInfo}
     ${withClip ? '<p id="clipNotice" class="note">完成自评会同步这段录音。点「再答一次」可放弃。</p>' : ''}
     <div class="choices">${ratings.map((label,i) =>
       `<button data-action="rate" data-value="${i}" aria-pressed="${selected===i}">${label}</button>`).join('')}</div>

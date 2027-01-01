@@ -1,8 +1,8 @@
 // Rebuild from phone/qa with node make-worker.mjs when static assets change.
-const RELEASE = '34ed11a20f1d972246519c12';
+const RELEASE = 'a212663ee12c44b18141fd20';
 const FILES = {
   "./": [
-    "dfa44a59a47d8b29e71f6e587406ec6fcae8879763de21dfaefd1b83a058b289",
+    "0f84590003131f6092a4a00cfca813f1cf2041aadb3150bf143867e682404234",
     "text/html; charset=utf-8"
   ],
   "manifest.webmanifest": [
@@ -10,15 +10,15 @@ const FILES = {
     "application/manifest+json"
   ],
   "style.css": [
-    "2c590f90772316f36849eab5c06be01b2adf3e6ed88dadfd3ef36e19e03ab949",
+    "0c6f37971a21a0aa0e9435212a99bba76d2bec4805c1cead5771c0adfbc5bdc6",
     "text/css; charset=utf-8"
   ],
   "app.js": [
-    "e2bdc39c1dea28ec6160841182918f34a5b5f6ecc52cddccdae8dd95086a20c1",
+    "d0c19027cf5eedbfab7e7e290b82c8d6904d5c9c428c6bf016777240d829111a",
     "text/javascript; charset=utf-8"
   ],
   "player.js": [
-    "030ea28e5b26ccb5d156a11b8e944d2ee93760a59121d0249728e9e963fd8470",
+    "325ce2a6d5aefadbd3d803f7b00726f763bdcf92bf3caefc97bd69f64b04cf1a",
     "text/javascript; charset=utf-8"
   ],
   "clips.js": [
@@ -30,7 +30,7 @@ const FILES = {
     "text/javascript; charset=utf-8"
   ],
   "views.js": [
-    "40a8e0ce038acf428e802679399f68fbfcf81633836a3e21c3fccc1346f88ee9",
+    "f7030f4c5c4390579be8684ea8db00d45b70f96254fbbe32b4836cf46d244c91",
     "text/javascript; charset=utf-8"
   ],
   "practice.js": [
@@ -50,7 +50,7 @@ const FILES = {
     "text/javascript; charset=utf-8"
   ],
   "offline.js": [
-    "e56443c3adb161196e000ecd7d02af47dad903696623ba924a91bd5c8dac8404",
+    "899b8cf7be4f99a81ac205a4c05b52b0cfab6ceb97badabd65a84189c60594eb",
     "text/javascript; charset=utf-8"
   ],
   "sync-api.js": [
@@ -68,6 +68,10 @@ const FILES = {
   "breaks.js": [
     "59054c3fac746491e287ed4ce10f92fcb40e5ac9511c4ae4ca77b248c0b366eb",
     "text/javascript; charset=utf-8"
+  ],
+  "lines.bin": [
+    "b89723fe713a6cfbb1601c5b6aaac519a305c784809b6c9ba0c13e0b42c4c3db",
+    "application/octet-stream"
   ],
   "assets/airport.jpg": [
     "2785254685194b3dfdd6a474558465b4f5b9c9cb423b85b203735b31105eda6a",
@@ -146,16 +150,21 @@ const FILES = {
     "audio/wav"
   ]
 };
-const ENTRY = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"application-name\" content=\"阿澈旅行英语\">\n<meta name=\"lesson-revision\" content=\"voice30-rc1\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content\">\n<meta name=\"theme-color\" content=\"#075e57\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"阿澈旅行英语\">\n<meta name=\"description\" content=\"在洛杉矶旅行的第一天，从一句问话开始练口语。\">\n<title>阿澈旅行英语 · 洛杉矶</title>\n<link rel=\"manifest\" href=\"./manifest.webmanifest\">\n<link rel=\"icon\" href=\"./assets/mark.svg\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"./assets/icon-180.png\">\n<link rel=\"stylesheet\" href=\"./style.css\">\n</head>\n<body>\n<main id=\"player\">\n <section class=\"scene\" aria-label=\"旅行情境\">\n  <img class=\"photo\" id=\"photo\" src=\"./assets/airport.jpg\" fetchpriority=\"high\" alt=\"\">\n  <header class=\"topbar\">\n   <button id=\"route\" aria-label=\"打开旅行路线\" title=\"旅行路线\" data-action=\"route\"></button>\n   <button class=\"place\" id=\"city\" data-action=\"route\" title=\"旅行路线\"></button>\n   <button id=\"menu\" aria-label=\"练习档案和设置\" title=\"练习档案和设置\" data-action=\"menu\"></button>\n  </header>\n  <button class=\"pack\" id=\"pack\" data-action=\"pack\" aria-live=\"polite\"><span id=\"packLabel\">检查离线课包</span></button>\n  <div class=\"caption\">\n    <button data-action=\"task\" class=\"captionbtn\" aria-label=\"查看本幕任务\">\n      <span class=\"loc\" id=\"loc\"></span>\n      <span class=\"scene-name\"><span id=\"title\"></span><span id=\"info\"></span></span>\n    </button>\n    <div class=\"steps\" id=\"steps\"></div>\n  </div>\n </section>\n <section class=\"console\" aria-label=\"听与说\">\n  <div class=\"inner\">\n   <div class=\"signature\"><img src=\"./assets/mark.svg\" alt=\"\">阿澈旅行英语<button data-action=\"history\" id=\"archive\"></button></div>\n   <div class=\"soundrow\">\n   <button class=\"playerrow\" data-action=\"play\" id=\"playbar\" aria-label=\"播放英文\">\n    <span class=\"playcircle\" id=\"playicon\"></span><span id=\"wave\" aria-hidden=\"true\"></span>\n    <span id=\"duration\">0:00</span>\n   </button>\n   <button id=\"save\" data-action=\"save\"></button>\n   </div>\n   <div class=\"words\" aria-live=\"polite\">\n    <button id=\"sentence\" lang=\"en-US\" data-action=\"text\"></button>\n    <p hidden id=\"translation\"></p>\n   </div>\n   <div class=\"utilities\">\n    <button id=\"slow\" data-action=\"slow\"></button>\n    <button id=\"original\" data-action=\"original\" aria-controls=\"sentence\"></button>\n    <button id=\"translate\" data-action=\"translate\"></button>\n    <button id=\"split\" data-action=\"split\"></button>\n   </div>\n   <button class=\"goal\" id=\"goal\" data-action=\"task\"></button>\n   <div class=\"respond\">\n      <button id=\"mic\" class=\"big primary\" aria-label=\"按住录音，或轻点开始录音\" title=\"录音只在本机回听\"></button>\n    <button class=\"keyboard\" data-action=\"keys\" id=\"keyboard\" aria-label=\"用键盘回答\" title=\"用键盘回答\"></button>\n   </div>\n   <p class=\"desktop-note\">轻点也能录音和回听。需要在线听写时，点键盘。</p>\n  </div>\n  <div id=\"ending\" class=\"modalroot\" hidden></div>\n </section>\n</main>\n<dialog id=\"sheet\" aria-labelledby=\"modalTitle\"><div class=\"modalroot\" id=\"modal\"></div></dialog>\n<dialog id=\"listening\" aria-labelledby=\"miclabel\">\n  <div class=\"listenbox\">\n    <div class=\"soundpulse\"></div><strong id=\"miclabel\"></strong>\n    <span id=\"heard\" role=\"status\"></span>\n    <button class=\"textlink\" data-action=\"cancelMic\">取消</button>\n    <button id=\"stopmic\" class=\"big primary\" data-action=\"stopMic\">说完了</button>\n  </div>\n</dialog>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\" hidden></div>\n<a id=\"boot\" href=\"./\">首次打开需要联网。加载中断时点这里重试</a>\n<noscript>请开启 JavaScript 后再练习。</noscript>\n<script type=\"module\" src=\"./app.js\"></script>\n</body>\n</html>\n";
+const ENTRY = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"application-name\" content=\"阿澈旅行英语\">\n<meta name=\"lesson-revision\" content=\"audio32-rc2\">\n<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content\">\n<meta name=\"theme-color\" content=\"#075e57\">\n<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">\n<meta name=\"apple-mobile-web-app-status-bar-style\" content=\"black-translucent\">\n<meta name=\"apple-mobile-web-app-title\" content=\"阿澈旅行英语\">\n<meta name=\"description\" content=\"在洛杉矶旅行的第一天，从一句问话开始练口语。\">\n<title>阿澈旅行英语 · 洛杉矶</title>\n<link rel=\"manifest\" href=\"./manifest.webmanifest\">\n<link rel=\"icon\" href=\"./assets/mark.svg\" type=\"image/svg+xml\">\n<link rel=\"apple-touch-icon\" href=\"./assets/icon-180.png\">\n<link rel=\"stylesheet\" href=\"./style.css\">\n</head>\n<body>\n<main id=\"player\">\n <section class=\"scene\" aria-label=\"旅行情境\">\n  <img class=\"photo\" id=\"photo\" src=\"./assets/airport.jpg\" fetchpriority=\"high\" alt=\"\">\n  <header class=\"topbar\">\n   <button id=\"route\" aria-label=\"打开旅行路线\" title=\"旅行路线\" data-action=\"route\"></button>\n   <button class=\"place\" id=\"city\" data-action=\"route\" title=\"旅行路线\"></button>\n   <button id=\"menu\" aria-label=\"练习档案和设置\" title=\"练习档案和设置\" data-action=\"menu\"></button>\n  </header>\n  <button class=\"pack\" id=\"pack\" data-action=\"pack\" aria-live=\"polite\"><span id=\"packLabel\">检查离线课包</span></button>\n  <div class=\"caption\">\n    <button data-action=\"task\" class=\"captionbtn\" aria-label=\"查看本幕任务\">\n      <span class=\"loc\" id=\"loc\"></span>\n      <span class=\"scene-name\"><span id=\"title\"></span><span id=\"info\"></span></span>\n    </button>\n    <div class=\"steps\" id=\"steps\"></div>\n  </div>\n </section>\n <section class=\"console\" aria-label=\"听与说\">\n  <div class=\"inner\">\n   <div class=\"signature\"><img src=\"./assets/mark.svg\" alt=\"\">阿澈旅行英语<button data-action=\"history\" id=\"archive\"></button></div>\n   <div class=\"soundrow\">\n   <button class=\"playerrow\" data-action=\"play\" id=\"playbar\" aria-label=\"播放英文\">\n    <span class=\"playcircle\" id=\"playicon\"></span><span id=\"wave\" aria-hidden=\"true\"></span>\n    <span id=\"duration\">0:00</span>\n   </button>\n   <button id=\"save\" data-action=\"save\"></button>\n   </div>\n   <div class=\"words\" aria-live=\"polite\">\n    <button id=\"sentence\" lang=\"en-US\" data-action=\"text\"></button>\n    <p hidden id=\"translation\"></p>\n   </div>\n   <div class=\"utilities\">\n    <button id=\"slow\" data-action=\"slow\"></button>\n    <button id=\"original\" data-action=\"original\" aria-controls=\"sentence\"></button>\n    <button id=\"translate\" data-action=\"translate\"></button>\n    <button id=\"split\" data-action=\"split\"></button>\n   </div>\n   <button class=\"goal\" id=\"goal\" data-action=\"task\"></button>\n   <div class=\"respond\">\n      <button id=\"mic\" class=\"big primary\" aria-label=\"按住录音，或轻点开始录音\" title=\"录音只在本机回听\"></button>\n    <button class=\"keyboard\" data-action=\"keys\" id=\"keyboard\" aria-label=\"用键盘回答\" title=\"用键盘回答\"></button>\n   </div>\n   <p class=\"desktop-note\">轻点也能录音和回听。需要在线听写时，点键盘。</p>\n  </div>\n  <div id=\"ending\" class=\"modalroot\" hidden></div>\n </section>\n</main>\n<dialog id=\"sheet\" aria-labelledby=\"modalTitle\"><div class=\"modalroot\" id=\"modal\"></div></dialog>\n<dialog id=\"listening\" aria-labelledby=\"miclabel\">\n  <div class=\"listenbox\">\n    <div class=\"soundpulse\"></div><strong id=\"miclabel\"></strong>\n    <span id=\"heard\" role=\"status\"></span>\n    <button id=\"cancelmic\" class=\"textlink\" data-action=\"cancelMic\" aria-live=\"polite\">取消</button>\n    <button id=\"stopmic\" class=\"big primary\" data-action=\"stopMic\">说完了</button>\n  </div>\n</dialog>\n<div id=\"toast\" role=\"status\" aria-live=\"polite\" hidden></div>\n<a id=\"boot\" href=\"./\">首次打开需要联网。加载中断时点这里重试</a>\n<noscript>请开启 JavaScript 后再练习。</noscript>\n<script type=\"module\" src=\"./app.js\"></script>\n</body>\n</html>\n";
 // A worker owns exactly one immutable release at this URL scope.
 const home = self.registration.scope;
 const prefix = 'ache-departure-' + home + '-';
 const name = prefix + 'pack-' + RELEASE;
 const assets = new Map(Object.entries(FILES).map(([path, spec]) => [new URL(path, home).href, spec]));
 const total = assets.size;
+const linePack = new URL('lines.bin',home).href;
+const revision = ENTRY.match(/name="lesson-revision" content="([^"]+)"/)?.[1];
 const homeFile = new URL('index.html',home).href;
 const mine = url => url === home || url === homeFile;
 let job;
+const owned = key => key.startsWith(prefix) && /^(1|pack-[0-9a-f]{24})$/.test(key.slice(prefix.length));
+const reportHeader='X-Lesson-Transfer';
+let lastReport;
 
 async function valid(data, hash) {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',data));
@@ -174,20 +183,25 @@ async function read(cache,url) {
 
 // Only byte-identical, public lesson files can enter Cache Storage. The offline
 // document is the shipped HTML, never a hosting wrapper, login or error page.
-async function retrieve(url) {
+async function retrieve(url,stats) {
   const [hash,type] = assets.get(url);
   let data;
   if (url === home) {
     data = new TextEncoder().encode(ENTRY);
+    if (stats) stats.built++;
   } else {
     const control = new AbortController();
-    const timeout = setTimeout(() => control.abort(),15000);
+    const timeout = setTimeout(() => control.abort(),url===linePack?150000:15000);
     try {
       const res = await fetch(url,{signal:control.signal,mode:'same-origin',credentials:'omit',
         redirect:'error',cache:'no-store'});
       if (res.status !== 200 || res.redirected || res.type !== 'basic' || res.url !== url ||
           /text\/html/i.test(res.headers.get('Content-Type') || '')) throw Error('Unexpected asset');
       data = await res.arrayBuffer();
+      if (stats) {
+        stats.downloaded++;
+        stats.bytes+=data.byteLength;
+      }
       if (/javascript|text\/css|json|svg/.test(type)) {
         data = new TextEncoder().encode(new TextDecoder().decode(data).replace(/\r\n/g,'\n'));
       }
@@ -199,35 +213,82 @@ async function retrieve(url) {
   return new Response(data,{headers:{'Content-Type':type}});
 }
 
-async function send(phase,done) {
+async function send(phase,done,stats=lastReport) {
   const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
   for (const client of windows) {
-    if (mine(client.url)) client.postMessage({channel:'ache-offline',phase,done,total,release:RELEASE});
+    if (mine(client.url)) client.postMessage({channel:'ache-offline',phase,done,total,release:RELEASE,revision,hasLines:true,stats:stats&&{...stats}});
   }
+}
+
+// The installed app may still have the previous UI. Keep the last successful
+// transfer summary with this release's HTML, without adding any extra URL.
+async function restoreReport(cache) {
+  try {
+    const info=JSON.parse((await cache.match(home)).headers.get(reportHeader));
+    if(!['install','repair'].includes(info?.phase)) return;
+    const {phase,reused,built,downloaded,bytes}=info;
+    if([reused,built,downloaded,bytes].every(n=>Number.isSafeInteger(n)&&n>=0) &&
+       reused+built+downloaded===total && built<=1) lastReport={phase,reused,built,downloaded,bytes};
+  } catch { /* Older caches have no transfer summary. */ }
 }
 
 async function ensure(phase) {
   const cache = await caches.open(name);
+  const check=phase==='check';
+  const stats={phase,reused:0,built:0,downloaded:0,bytes:0};
+  if (!lastReport) await restoreReport(cache);
+  const older=[];
+  if (!check) {
+    for(const key of (await caches.keys()).reverse()) {
+      if(key!==name && owned(key)) older.push(await caches.open(key));
+    }
+  }
   const queue = [...assets.keys()];
   let count = 0;
-  await send(phase,count);
+  const progress=()=>send(phase,count,stats);
+  await progress();
   async function next() {
     while (queue.length) {
       const url = queue.shift();
       try {
-        if (!await read(cache,url)) {
-          if (phase === 'check') continue;
-          await cache.put(url,await retrieve(url));
+        if (await read(cache,url).catch(()=>null)) {
+          stats.reused++;
+        } else {
+          if (check) continue;
+          // read() validates the new manifest's MIME and digest at the exact
+          // URL, including for interrupted attempts and earlier releases.
+          let copy;
+          for(const prior of older) {
+            copy=await read(prior,url).catch(()=>null);
+            if (copy) break;
+          }
+          if(copy) {
+            await cache.put(url,copy);
+            stats.reused++;
+          } else {
+            // A heartbeat keeps r24/r30 alive without advancing the count.
+            const heartbeat=url===linePack ? setInterval(()=>progress().catch(()=>{}),15000) : null;
+            try { await cache.put(url,await retrieve(url,stats)); }
+            finally { if (heartbeat!==null) clearInterval(heartbeat); }
+          }
           if (!await read(cache,url)) continue;
         }
         count++;
-        if (phase !== 'check' && (count%3 === 0 || count === total)) await send(phase,count);
+        if (!check && (count%3 === 0 || count === total)) await progress();
       } catch {
         // Keep every verified file. A retry only transfers incomplete entries.
       }
     }
   }
   await Promise.all([next(),next(),next(),next()]);
+  if (!check && count===total) {
+    lastReport=stats;
+    try {
+      const entry=await read(cache,home);
+      entry.headers.set(reportHeader,JSON.stringify(stats));
+      await cache.put(home,entry);
+    } catch { /* Transfer details never prevent offline use. */ }
+  }
   return count;
 }
 
@@ -260,7 +321,7 @@ self.addEventListener('activate',event => {
     const complete = await run('check').catch(()=>0);
     if (complete === total) {
       for (const key of await caches.keys()) {
-        if (key !== name && key.startsWith(prefix) && /^(1|pack-[0-9a-f]{24})$/.test(key.slice(prefix.length))) {
+        if (key !== name && owned(key)) {
           await caches.delete(key).catch(()=>{});
         }
       }
@@ -326,6 +387,7 @@ async function serve(request,url) {
       result = await read(cache,url);
     } catch { /* An incomplete pack can still use the network. */ }
   }
+  if (!result && url===linePack) return new Response(null,{status:503});
   if (!result) return fetch(request);
   if (url.endsWith('.wav')) {
     const range = request.headers.get('Range');
